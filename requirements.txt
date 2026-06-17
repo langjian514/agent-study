@@ -1,0 +1,46 @@
+# Web 框架
+fastapi>=0.100.0
+uvicorn[standard]>=0.23.0
+python-multipart>=0.0.6
+
+# 认证
+python-jose[cryptography]>=3.3.0
+passlib[bcrypt]>=1.7.4
+
+# 数据库
+sqlalchemy[asyncio]>=2.0.0
+aiosqlite>=0.19.0
+alembic>=1.12.0
+
+# LangChain / LlamaIndex
+langchain>=1.0.0
+langchain-community>=0.1.0
+llama-index-core>=0.10.0
+llama-index-embeddings-huggingface>=0.2.0
+llama-index-vector-stores-milvus>=1.0.0
+
+# 向量检索
+pymilvus>=2.4.0
+rank-bm25>=0.2.0
+sentence-transformers>=2.2.0
+
+# 重排
+
+# LLM
+httpx>=0.25.0
+
+# 缓存
+redis>=5.0.0
+
+# 文档解析
+pdfplumber>=0.10.0
+docx2txt>=0.8
+
+# 前端
+streamlit>=1.28.0
+requests>=2.31.0
+
+# 工具
+pydantic-settings>=2.1.0
+tiktoken>=0.5.0
+numpy>=1.24.0

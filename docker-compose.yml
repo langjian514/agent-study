@@ -1,0 +1,103 @@
+version: "3.8"
+
+services:
+  # Milvus 向量数据库
+  etcd:
+    image: quay.io/coreos/etcd:v3.5.5
+    container_name: kb-etcd
+    environment:
+      - ETCD_AUTO_COMPACTION_MODE=revision
+      - ETCD_AUTO_COMPACTION_RETENTION=1000
+      - ETCD_QUOTA_BACKEND_BYTES=4294967296
+    volumes:
+      - kb-etcd:/etcd
+    networks:
+      - kb-network
+
+  minio:
+    image: minio/minio:RELEASE.2023-03-20T20-16-18Z
+    container_name: kb-minio
+    environment:
+      MINIO_ACCESS_KEY: minioadmin
+      MINIO_SECRET_KEY: minioadmin
+    volumes:
+      - kb-minio:/minio_data
+    command: minio server /minio_data
+    networks:
+      - kb-network
+
+  milvus:
+    image: milvusdb/milvus:v2.4.0
+    container_name: kb-milvus
+    command: ["milvus", "run", "standalone"]
+    environment:
+      ETCD_ENDPOINTS: etcd:2379
+      MINIO_ADDRESS: minio:9000
+    ports:
+      - "19530:19530"
+    volumes:
+      - kb-milvus:/var/lib/milvus
+    depends_on:
+      - etcd
+      - minio
+    networks:
+      - kb-network
+
+  # Redis 缓存
+  redis:
+    image: redis:7-alpine
+    container_name: kb-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - kb-redis:/data
+    networks:
+      - kb-network
+
+  # 后端 API
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: kb-backend
+    ports:
+      - "8000:8000"
+    environment:
+      - MILVUS_HOST=milvus
+      - REDIS_HOST=redis
+      - TONGYI_API_KEY=${TONGYI_API_KEY:-}
+      - SECRET_KEY=${SECRET_KEY:-change-in-production}
+    volumes:
+      - ./data:/app/data
+    depends_on:
+      - milvus
+      - redis
+    networks:
+      - kb-network
+
+  # Streamlit 前端
+  frontend:
+    image: python:3.11-slim
+    container_name: kb-frontend
+    ports:
+      - "8501:8501"
+    working_dir: /app
+    command: >
+      sh -c "pip install -r /app/requirements.txt --quiet &&
+             streamlit run frontend/app.py --server.port=8501 --server.address=0.0.0.0"
+    volumes:
+      - .:/app
+    depends_on:
+      - backend
+    networks:
+      - kb-network
+
+volumes:
+  kb-etcd:
+  kb-minio:
+  kb-milvus:
+  kb-redis:
+
+networks:
+  kb-network:
+    driver: bridge

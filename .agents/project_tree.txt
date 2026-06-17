@@ -1,0 +1,42 @@
+"""
+FastAPIProject2/
+├── app/                    # 后端应用
+│   ├── api/v1/             # API 路由
+│   │   ├── auth.py         # 认证 API
+│   │   ├── documents.py    # 文档管理 API
+│   │   ├── knowledge.py    # 知识问答 API
+│   │   └── admin.py        # 管理后台 API
+│   ├── core/               # 核心模块
+│   │   ├── security.py     # JWT 认证与权限
+│   │   ├── database.py     # 数据库管理
+│   │   └── deps.py         # FastAPI 依赖注入
+│   ├── models/             # SQLAlchemy 数据模型
+│   │   ├── user.py         # 用户模型
+│   │   ├── document.py     # 文档与切片模型
+│   │   └── knowledge.py    # 问答历史模型
+│   ├── schemas/            # Pydantic 数据校验
+│   │   ├── user.py
+│   │   ├── document.py
+│   │   └── knowledge.py
+│   ├── services/           # 业务服务层
+│   │   ├── document_parser.py   # 多格式文档解析
+│   │   ├── embedding_service.py # BGE 嵌入模型
+│   │   ├── vector_store.py      # Milvus 向量数据库
+│   │   ├── bm25_service.py      # BM25 检索
+│   │   ├── reranker_service.py  # BGE-Reranker 重排
+│   │   ├── retrieval_service.py # 混合检索
+│   │   ├── llm_service.py       # 通义千问 LLM
+│   │   └── cache_service.py     # Redis 缓存
+│   ├── config.py           # 应用配置
+│   └── main.py             # FastAPI 入口
+├── frontend/               # Streamlit 前端
+│   └── app.py
+├── scripts/
+│   └── init_db.py          # 数据库初始化
+├── data/
+│   └── documents/          # 上传文档存储
+├── .env                    # 环境变量
+├── docker-compose.yml
+├── requirements.txt
+└── README.md
+"""
