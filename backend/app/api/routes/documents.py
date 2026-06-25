@@ -78,24 +78,43 @@ async def _process_with_timeout(
         # 处理成功——向量生成+Milvus入库+DB入库也在线程池跑
         if chunks:
             def _finalize(did: int, chks: list, doc: Any, vs: VectorStoreManager, session: Any):
-                """在子线程中执行嵌入+入库"""
-                vector_ids = vs.add_documents(did, chks)
-                doc.status = DOCUMENT_STATUS_SUCCESS
-                doc.chunk_count = len(chks)
-                doc.process_step = "chunking"
-                doc.process_percent = 100
-                doc.fail_msg = None
-                for i, chunk in enumerate(chks):
-                    doc_chunk = DocumentChunk(
-                        document_id=did, chunk_index=i,
-                        content=chunk["content"],
-                        content_hash=hashlib.md5(chunk["content"].encode("utf-8")).hexdigest(),
-                        vector_id=vector_ids[i],
-                        chunk_metadata=chunk.get("metadata"),
-                    )
-                    session.add(doc_chunk)
-                session.commit()
-                logger.info(f"[DOC:{did}] 处理成功: {len(chks)} 块, {len(vector_ids)} 向量")
+                """在子线程中执行嵌入+入库（含Milvus回滚补偿）"""
+                vector_ids: list = []
+                try:
+                    # 步骤A：生成向量并写入Milvus
+                    vector_ids = vs.add_documents(did, chks)
+
+                    # 步骤B：写入MySQL分块记录
+                    doc.status = DOCUMENT_STATUS_SUCCESS
+                    doc.chunk_count = len(chks)
+                    doc.process_step = "chunking"
+                    doc.process_percent = 100
+                    doc.fail_msg = None
+                    for i, chunk in enumerate(chks):
+                        doc_chunk = DocumentChunk(
+                            document_id=did, chunk_index=i,
+                            content=chunk["content"],
+                            content_hash=hashlib.md5(chunk["content"].encode("utf-8")).hexdigest(),
+                            vector_id=vector_ids[i],
+                            chunk_metadata=chunk.get("metadata"),
+                        )
+                        session.add(doc_chunk)
+                    session.commit()
+                    logger.info(f"[DOC:{did}] 处理成功: {len(chks)} 块, {len(vector_ids)} 向量")
+
+                except Exception:
+                    # 补偿：步骤A成功但步骤B失败时，回滚Milvus已写入的向量
+                    if vector_ids:
+                        try:
+                            vs.delete_document(did)
+                            logger.warning(
+                                f"[DOC:{did}] Milvus回滚成功: {len(vector_ids)} 向量已删除"
+                            )
+                        except Exception as cleanup_err:
+                            logger.error(
+                                f"[DOC:{did}] Milvus回滚失败，产生数据孤岛: {cleanup_err}"
+                            )
+                    raise
             await asyncio.wait_for(
                 loop.run_in_executor(
                     None, _finalize, doc_id, chunks, document, vector_store, db
